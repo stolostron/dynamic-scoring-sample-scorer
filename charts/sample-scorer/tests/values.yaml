@@ -1,9 +1,6 @@
-global:
-  namespace: open-cluster-management
-
 hubconfig:
   clusterIngressDomain: apps.example.com
 
 dynamicScoringSampleScorer:
-  namespace: dynamic-scoring-sample-scorer
+  namespace: open-cluster-management-dsf
   scheme: http

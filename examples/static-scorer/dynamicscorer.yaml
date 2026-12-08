@@ -2,13 +2,21 @@ apiVersion: dynamic-scoring.open-cluster-management.io/v1alpha1
 kind: DynamicScorer
 metadata:
   name: dynamic-scoring-sample-scorer-static
-  namespace: open-cluster-management
+  namespace: open-cluster-management-dsf
 spec:
   description: A static per-cluster score for QE testing
   # Replace the example host with the scorer's reachable URL in your environment.
   # Keep the /static/config path; use https if that is how the scorer is exposed.
   configURL: http://dynamic-scoring-sample-scorer.apps.example.com/static/config
   configSyncMode: Full
+  # placementRef must reference a Placement in the same namespace as this
+  # DynamicScorer. The sample chart creates this Placement in
+  # dynamicScoringSampleScorer.namespace (default: open-cluster-management-dsf,
+  # DSF's controller namespace), so this CR must be created in that same
+  # namespace; adjust both together if the chart is deployed with a different
+  # namespace value.
+  placementRef:
+    name: dynamic-scoring-sample-scorer-spokes
   scoring:
     params:
       interval: 30
