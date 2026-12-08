@@ -17,13 +17,12 @@ resources. It is not integrated into MCH's default add-on installation flow.
   Prometheus host fallback and token Secret reference.
 - `templates/20-dynamic-scoring-sample-scorer-placement.yaml`,
   `21-dynamic-scoring-sample-scorer-policy.yaml`,
-  `22-dynamic-scoring-sample-scorer-placementbinding.yaml`, and
-  `23-dynamic-scoring-sample-scorer-managedclustersetbinding.yaml`: select
-  labeled spokes for both scorer distribution and the Policy, and render in
+  `22-dynamic-scoring-sample-scorer-placementbinding.yaml`: select labeled
+  spokes for both scorer distribution and the Policy, and render in
   `dynamicScoringSampleScorer.namespace`.
 
 All chart resources — the `DynamicScorer` registrations, Placement, Policy,
-PlacementBinding, ManagedClusterSetBinding, Deployment, Service, and Route —
+PlacementBinding, Deployment, Service, and Route —
 render in `dynamicScoringSampleScorer.namespace` (default
 `open-cluster-management-dsf`), the namespace where ACM installs the DSF
 controller. This namespace must already exist; the chart does not create it.
@@ -31,13 +30,12 @@ Current DSF only reconciles `DynamicScorer` CRs in its own controller namespace,
 so deploying into any other namespace requires a DSF that watches that
 namespace. Colocating the scorers with their shared Placement satisfies DSF's
 same-namespace `placementRef`, and keeping the Policy, Placement,
-PlacementBinding, and ManagedClusterSetBinding together satisfies OCM
-governance's same-namespace requirement. The chart binds the `global`
-ManagedClusterSet to the deployment namespace, so installing it requires
-permission to bind that set in `open-cluster-management-dsf`. If a `global`
-ManagedClusterSetBinding already exists in that namespace (for example, one
-created by DSF's installer), Helm will conflict with it; remove or skip
-template 23, or pre-create the binding outside Helm. The optional
+PlacementBinding together satisfies OCM governance's same-namespace
+requirement. DSF itself provides the `global` ManagedClusterSetBinding in
+`open-cluster-management-dsf`. The chart relies on that existing binding so its
+Placement (and the Policy's PlacementBinding) can select clusters in the
+`global` ManagedClusterSet; if the binding is absent, the Placement selects no
+clusters. The optional
 `static-scorer-scores` ConfigMap is created outside the chart in the same
 namespace (see `examples/static-scorer/README.md`). The spoke
 Prometheus-reader ServiceAccount and token remain in the DSF agent's
