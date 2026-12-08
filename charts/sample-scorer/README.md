@@ -5,29 +5,51 @@ resources. It is not integrated into MCH's default add-on installation flow.
 
 ## Hub-side resources
 
-- `templates/00-hub-dynamic-scoring-sample-scorer.yaml`: namespace, scorer Deployment, Service, and OpenShift Route.
+- `templates/00-hub-dynamic-scoring-sample-scorer.yaml`: scorer Deployment,
+  Service, and OpenShift Route in `dynamicScoringSampleScorer.namespace`. The
+  chart does not create the namespace.
 - `templates/10-dynamicscorer.yaml` and
   `12-dynamicscorer-minimum.yaml`: registrations for the average and
-  minimum CPU-idle examples. Each API config supplies its query and scoring
-  settings; the CR supplies the Prometheus host fallback and token Secret
-  reference.
-- `templates/11-dynamicscoringconfig.yaml`: the current DSF singleton configuration.
+  minimum CPU-idle examples, created in `dynamicScoringSampleScorer.namespace`.
+  Both target the shared Placement below via `spec.placementRef`, which
+  references a Placement in the same namespace as the scorers. Each API
+  config supplies its query and scoring settings; the CR supplies the
+  Prometheus host fallback and token Secret reference.
 - `templates/20-dynamic-scoring-sample-scorer-placement.yaml`,
   `21-dynamic-scoring-sample-scorer-policy.yaml`,
   `22-dynamic-scoring-sample-scorer-placementbinding.yaml`, and
   `23-dynamic-scoring-sample-scorer-managedclustersetbinding.yaml`: select
-  labeled spokes and grant the scorer Policy access to the global
-  ManagedClusterSet.
+  labeled spokes for both scorer distribution and the Policy, and render in
+  `dynamicScoringSampleScorer.namespace`.
 
-`DynamicScorer` and `DynamicScoringConfig` use MCH's `global.namespace`,
-populated from the BackplaneConfig target namespace. The scorer Deployment,
-Service, Route, Policy, Placement, PlacementBinding, and ClusterSetBinding are
-grouped in `dynamic-scoring-sample-scorer`. The spoke Prometheus-reader
-ServiceAccount and token remain in the DSF agent's `dynamic-scoring` namespace.
+All chart resources — the `DynamicScorer` registrations, Placement, Policy,
+PlacementBinding, ManagedClusterSetBinding, Deployment, Service, and Route —
+render in `dynamicScoringSampleScorer.namespace` (default
+`open-cluster-management-dsf`), the namespace where ACM installs the DSF
+controller. This namespace must already exist; the chart does not create it.
+Current DSF only reconciles `DynamicScorer` CRs in its own controller namespace,
+so deploying into any other namespace requires a DSF that watches that
+namespace. Colocating the scorers with their shared Placement satisfies DSF's
+same-namespace `placementRef`, and keeping the Policy, Placement,
+PlacementBinding, and ManagedClusterSetBinding together satisfies OCM
+governance's same-namespace requirement. The chart binds the `global`
+ManagedClusterSet to the deployment namespace, so installing it requires
+permission to bind that set in `open-cluster-management-dsf`. If a `global`
+ManagedClusterSetBinding already exists in that namespace (for example, one
+created by DSF's installer), Helm will conflict with it; remove or skip
+template 23, or pre-create the binding outside Helm. The optional
+`static-scorer-scores` ConfigMap is created outside the chart in the same
+namespace (see `examples/static-scorer/README.md`). The spoke
+Prometheus-reader ServiceAccount and token remain in the DSF agent's
+`dynamic-scoring` namespace.
 The Route, `DynamicScorer.configURL`, and scoring endpoint share one host from
 MCH's `hubconfig.clusterIngressDomain`. MCH obtains that value from the hub's
 `Ingress/cluster` resource. `tests/values.yaml` provides local fixture values
 only.
+
+No `DynamicScoringConfig` is deployed. Both chart scorers are
+Placement-targeted through `spec.placementRef`, so `DynamicScoringConfig`
+masks no longer apply to them.
 
 The chart defaults to
 `quay.io/open-cluster-management/dynamic-scoring-sample-scorer:latest`.
@@ -46,49 +68,12 @@ The Prometheus-backed examples publish the score names
 `/average/config`, `/average/scoring`, `/minimum/config`, and `/minimum/scoring`.
 
 The static scorer endpoints are served by the Deployment, but the chart does not
-register a `DynamicScorer` for them. QE can apply the sample registration from
-`examples/static-scorer/dynamicscorer.yaml` when needed.
-The static API endpoints are `/static/config` and `/static/scoring`, and it
-publishes the score name `sample_static`.
-
-The Deployment optionally mounts the `static-scorer-scores` ConfigMap from the
-scorer namespace at `/etc/static-scorer`. No ConfigMap is required for the pod
-or the Prometheus examples to work.
-
-Static scoring always returns a score. It uses the spoke's configured score
-when that score is valid, or the default `0` when the ConfigMap or JSON is
-unavailable, or when that spoke has no entry or an invalid value. Invalid
-entries do not affect other spokes' valid entries. Configured values must be
-whole numbers from `-100` to `100`, matching the AddOnPlacementScore API.
-
-`STATIC_SCORER_DEFAULT_VALUE` shows where this sample default is set in the
-Deployment. It is not intended as a supported chart option.
-
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: static-scorer-scores
-  namespace: dynamic-scoring-sample-scorer
-data:
-  scores.json: |
-    {
-      "clusters": {
-        "spoke-a": 90,
-        "spoke-b": 40
-      }
-    }
-```
-
-Each request rereads and validates the mounted JSON file, so ConfigMap updates
-take effect after Kubernetes projects the update into the pod; no scorer-side
-polling or pod restart is needed. Mounting the directory (rather than a
-`subPath`) is intentional because ConfigMap `subPath` mounts do not receive
-updates. QE should poll for the expected score with a timeout because
-projection and the agent's scoring interval introduce propagation delay. The
-file schema is a `clusters` object mapping spoke cluster names to numeric
-scores; a request without `clusterName` returns `400`, and an unknown cluster
-returns the default score.
+register a `DynamicScorer` for them. The Deployment optionally mounts the
+`static-scorer-scores` ConfigMap (`optional: true`); no ConfigMap is required
+for the pod or the Prometheus examples to work. QE can apply the sample
+registration from `examples/static-scorer/dynamicscorer.yaml` when needed; see
+`examples/static-scorer/README.md` for the registration, the ConfigMap format,
+and static scoring behavior.
 
 `dynamicScoringSampleScorer.scheme` selects `http` or `https` for the Route and
 the config/scoring endpoints for both examples. It defaults to `http` for this
@@ -108,7 +93,9 @@ The rendered output can be inspected as YAML. Do not apply the raw template file
 ## Spoke-side resources
 
 - `templates/20-dynamic-scoring-sample-scorer-placement.yaml`: selects OpenShift
-  spokes where the DSF add-on is available, excluding `local-cluster`.
+  spokes where the DSF add-on is available, excluding `local-cluster`. The
+  Placement renders in `dynamicScoringSampleScorer.namespace`, and its
+  PlacementDecisions drive both DSF scorer distribution and the Policy.
 - `templates/21-dynamic-scoring-sample-scorer-policy.yaml`: creates the
   Prometheus-reader ServiceAccount, its `cluster-monitoring-view` binding, and
   the token Secret on selected spokes.
@@ -121,11 +108,6 @@ the sample scorer chart does not need a separate opt-in label.
 
 ## Known gaps to resolve
 
-- **Placement is not yet a DSF distribution input.** The Placement above
-  selects spokes for the Policy only. The current `DynamicScoringConfig` still
-  distributes to all managed clusters except those explicitly masked; its
-  `local-cluster` mask does not make its targets match the Placement. DSF
-  Placement support is needed for one shared target selection.
 - The sample chart uses `${scoreName}` as its score dimension. Its default
   Prometheus query aggregates to one cluster-wide series per scoring call; if
   you customize the query to return multiple series, update the dimension

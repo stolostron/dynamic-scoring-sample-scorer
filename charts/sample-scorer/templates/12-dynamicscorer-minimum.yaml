@@ -2,7 +2,7 @@ apiVersion: dynamic-scoring.open-cluster-management.io/v1alpha1
 kind: DynamicScorer
 metadata:
   name: dynamic-scoring-sample-scorer-minimum
-  namespace: {{ required "global.namespace must be supplied by MCH" .Values.global.namespace }}
+  namespace: {{ .Values.dynamicScoringSampleScorer.namespace }}
 spec:
   description: A Dynamic Scoring sample scorer for minimum cluster CPU idle
   configURL: "{{ .Values.dynamicScoringSampleScorer.scheme }}://dynamic-scoring-sample-scorer.{{ required "hubconfig.clusterIngressDomain must be supplied by MCH" .Values.hubconfig.clusterIngressDomain }}/minimum/config"
@@ -18,3 +18,5 @@ spec:
       tokenSecretRef:
         name: dynamic-scoring-agent-token
         key: token
+  placementRef:
+    name: dynamic-scoring-sample-scorer-spokes

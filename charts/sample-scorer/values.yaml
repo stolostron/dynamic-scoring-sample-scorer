@@ -1,13 +1,12 @@
-global:
-  # MCH supplies this from the BackplaneConfig target namespace.
-  namespace: ""
-
 hubconfig:
   # MCH supplies this from the hub's config.openshift.io/v1 Ingress named cluster.
   clusterIngressDomain: ""
 
 dynamicScoringSampleScorer:
-  namespace: dynamic-scoring-sample-scorer
+  # ACM installs the DSF controller in this namespace. The namespace must
+  # already exist; this chart does not create it. Current DSF only reconciles
+  # DynamicScorer CRs in its own controller namespace.
+  namespace: open-cluster-management-dsf
   prometheusHost: https://prometheus-k8s.openshift-monitoring.svc.cluster.local:9091
   image:
     repository: quay.io/open-cluster-management/dynamic-scoring-sample-scorer
