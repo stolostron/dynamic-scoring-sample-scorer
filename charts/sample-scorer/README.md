@@ -41,9 +41,9 @@ namespace (see `examples/static-scorer/README.md`). The spoke
 Prometheus-reader ServiceAccount and token remain in the DSF agent's
 `dynamic-scoring` namespace.
 The Route, `DynamicScorer.configURL`, and scoring endpoint share one host from
-MCH's `hubconfig.clusterIngressDomain`. MCH obtains that value from the hub's
-`Ingress/cluster` resource. `tests/values.yaml` provides local fixture values
-only.
+MCH's `hubconfig.ocpIngress`. MCH reads the domain from the hub's
+`Ingress/cluster` resource and injects it as `hubconfig.ocpIngress`.
+`tests/values.yaml` provides local fixture values only.
 
 No `DynamicScoringConfig` is deployed. Both chart scorers are
 Placement-targeted through `spec.placementRef`, so `DynamicScoringConfig`

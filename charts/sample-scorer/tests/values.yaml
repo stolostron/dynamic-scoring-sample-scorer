@@ -1,5 +1,5 @@
 hubconfig:
-  clusterIngressDomain: apps.example.com
+  ocpIngress: apps.example.com
 
 dynamicScoringSampleScorer:
   namespace: open-cluster-management-dsf
