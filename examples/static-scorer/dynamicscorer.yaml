@@ -19,6 +19,9 @@ spec:
     name: dynamic-scoring-sample-scorer-spokes
   scoring:
     params:
+      # Required by the DynamicScorer CRD; must match the scoring name served
+      # by /static/config (sample_static) or the scheduled scoring request fails.
+      name: sample_static
       interval: 30
   location: Internal
   scoreDestination: AddOnPlacementScore
