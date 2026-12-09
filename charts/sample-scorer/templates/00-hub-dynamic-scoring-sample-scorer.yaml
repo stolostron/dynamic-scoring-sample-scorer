@@ -58,7 +58,7 @@ metadata:
   name: dynamic-scoring-sample-scorer
   namespace: {{ .Values.dynamicScoringSampleScorer.namespace }}
 spec:
-  host: "dynamic-scoring-sample-scorer.{{ required "hubconfig.clusterIngressDomain must be supplied by MCH" .Values.hubconfig.clusterIngressDomain }}"
+  host: "dynamic-scoring-sample-scorer.{{ required "hubconfig.ocpIngress must be supplied by MCH" .Values.hubconfig.ocpIngress }}"
   to:
     kind: Service
     name: dynamic-scoring-sample-scorer

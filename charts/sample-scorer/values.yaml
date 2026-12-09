@@ -1,6 +1,6 @@
 hubconfig:
-  # MCH supplies this from the hub's config.openshift.io/v1 Ingress named cluster.
-  clusterIngressDomain: ""
+  # MCH supplies hubconfig.ocpIngress from the hub's config.openshift.io/v1 Ingress named cluster.
+  ocpIngress: ""
 
 dynamicScoringSampleScorer:
   # ACM installs the DSF controller in this namespace. The namespace must

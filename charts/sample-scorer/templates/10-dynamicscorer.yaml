@@ -5,7 +5,7 @@ metadata:
   namespace: {{ .Values.dynamicScoringSampleScorer.namespace }}
 spec:
   description: A Dynamic Scoring sample scorer for average cluster CPU idle
-  configURL: "{{ .Values.dynamicScoringSampleScorer.scheme }}://dynamic-scoring-sample-scorer.{{ required "hubconfig.clusterIngressDomain must be supplied by MCH" .Values.hubconfig.clusterIngressDomain }}/average/config"
+  configURL: "{{ .Values.dynamicScoringSampleScorer.scheme }}://dynamic-scoring-sample-scorer.{{ required "hubconfig.ocpIngress must be supplied by MCH" .Values.hubconfig.ocpIngress }}/average/config"
   configSyncMode: Full
   location: Internal
   scoreDestination: AddOnPlacementScore
