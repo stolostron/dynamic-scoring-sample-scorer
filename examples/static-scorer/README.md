@@ -49,11 +49,17 @@ The chart's Deployment mounts this ConfigMap as a directory at
 `/etc/static-scorer` rather than a `subPath` volume, because ConfigMap
 `subPath` mounts do not receive updates. The scorer rereads and validates the
 mounted file on each request, so ConfigMap updates take effect after Kubernetes
-projects them into the pod; no scorer-side polling or pod restart is needed. QE
-should poll for the expected score with a timeout because projection and the
-agent's scoring interval introduce propagation delay. Configured scores must be
-whole JSON numbers from `-100` to `100`, inclusive, matching the
-AddOnPlacementScore API.
+projects them into the pod; no scorer-side polling or pod restart is needed.
+Expect a new or updated ConfigMap to change the spoke's published score within
+roughly two to three minutes: Kubernetes typically takes a minute or two to
+project the new file into the pod (there is no strict guarantee), and the agent
+then needs at most one more scoring interval to request the updated score and
+publish it. The example uses a 30-second scoring interval
+(`spec.scoring.params.interval: 30` in `dynamicscorer.yaml`, matching the
+`/static/config` default). QE should poll for the expected score with a timeout
+rather than assert a fixed propagation delay. Configured scores must be whole
+JSON numbers from `-100` to `100`, inclusive, matching the AddOnPlacementScore
+API.
 
 An invalid score only affects requests for that spoke; other valid entries in
 the same ConfigMap remain usable. For the spoke with an invalid value, the
