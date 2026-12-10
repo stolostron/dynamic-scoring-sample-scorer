@@ -20,7 +20,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net/http"
 	"os"
@@ -124,26 +126,42 @@ func staticScoringHandler(path string, defaultScore int32) http.HandlerFunc {
 			return
 		}
 
-		contents, err := os.ReadFile(path)
+		score, err := getStaticScoreFromConfigMap(path, payload.ClusterName)
 		if err != nil {
-			writeStaticScore(w, defaultScore)
-			return
-		}
-		scores, err := parseStaticScores(contents)
-		if err != nil {
-			writeStaticScore(w, defaultScore)
-			return
-		}
-		score, ok := scores.scoreFor(payload.ClusterName)
-		if !ok {
-			writeStaticScore(w, defaultScore)
-			return
+			// On any configmap error, log and fall back to the default score.
+			slog.Error("failed to get static score from configmap; using default",
+				"cluster", payload.ClusterName,
+				"path", path,
+				"default", defaultScore,
+				"error", err)
+			score = defaultScore
 		}
 		writeJSON(w, http.StatusOK, ScoringResponse{Results: []Score{{
 			Metric: map[string]string{},
 			Score:  float64(score),
 		}}})
 	}
+}
+
+// getStaticScoreFromConfigMap reads the static scores ConfigMap mounted locally
+// at path and returns the configured score for clusterName.
+func getStaticScoreFromConfigMap(path string, clusterName string) (int32, error) {
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		return 0, fmt.Errorf("reading static scores configmap %q: %w", path, err)
+	}
+
+	scores, err := parseStaticScores(contents)
+	if err != nil {
+		return 0, fmt.Errorf("parsing static scores configmap %q: %w", path, err)
+	}
+
+	score, ok := scores.scoreFor(clusterName)
+	if !ok {
+		return 0, fmt.Errorf("no valid score for cluster %q in configmap %q", clusterName, path)
+	}
+
+	return score, nil
 }
 
 func parseStaticScores(contents []byte) (StaticScores, error) {
@@ -185,13 +203,6 @@ func parseStaticScore(raw json.RawMessage) (int32, bool) {
 		return 0, false
 	}
 	return int32(parsed), true
-}
-
-func writeStaticScore(w http.ResponseWriter, score int32) {
-	writeJSON(w, http.StatusOK, ScoringResponse{Results: []Score{{
-		Metric: map[string]string{},
-		Score:  float64(score),
-	}}})
 }
 
 func scoringHandler(aggregate func([][]json.RawMessage) float64) http.HandlerFunc {

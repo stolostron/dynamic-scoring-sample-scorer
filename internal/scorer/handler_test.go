@@ -18,6 +18,7 @@ package scorer
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -375,4 +376,62 @@ func request(t *testing.T, handler http.Handler, method, path, body string) *htt
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	handler.ServeHTTP(recorder, request)
 	return recorder
+}
+
+func TestGetStaticScoreFromConfigMap(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		data        string // scores file contents; empty means no file is written
+		clusterName string
+		wantScore   int32
+		wantErr     string // required substring of the error; empty means no error
+		wantErrIs   error  // optional sentinel matched with errors.Is
+	}{
+		{name: "valid score", data: `{"clusters":{"spoke-a":90}}`, clusterName: "spoke-a", wantScore: 90},
+		{name: "configured zero score", data: `{"clusters":{"spoke-a":0}}`, clusterName: "spoke-a", wantScore: 0},
+		{name: "missing file", clusterName: "spoke-a", wantErrIs: os.ErrNotExist},
+		{name: "malformed JSON", data: "not-json", clusterName: "spoke-a", wantErr: "parsing static scores configmap"},
+		{name: "unlisted cluster", data: `{"clusters":{"spoke-a":90}}`, clusterName: "unknown", wantErr: `no valid score for cluster "unknown"`},
+		{name: "null score", data: `{"clusters":{"spoke-a":null}}`, clusterName: "spoke-a", wantErr: "no valid score for cluster"},
+		{name: "fractional score", data: `{"clusters":{"spoke-a":5.5}}`, clusterName: "spoke-a", wantErr: "no valid score for cluster"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "scores.json")
+			if test.data != "" {
+				if err := os.WriteFile(path, []byte(test.data), 0600); err != nil {
+					t.Fatalf("write scores file: %v", err)
+				}
+			}
+
+			score, err := getStaticScoreFromConfigMap(path, test.clusterName)
+			if test.wantErr == "" && test.wantErrIs == nil {
+				if err != nil {
+					t.Fatalf("getStaticScoreFromConfigMap(%q, %q) error = %v, want nil", path, test.clusterName, err)
+				}
+				if score != test.wantScore {
+					t.Fatalf("getStaticScoreFromConfigMap(%q, %q) score = %d, want %d", path, test.clusterName, score, test.wantScore)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("getStaticScoreFromConfigMap(%q, %q) succeeded with score %d, want error", path, test.clusterName, score)
+			}
+			if test.wantErrIs != nil && !errors.Is(err, test.wantErrIs) {
+				t.Errorf("error = %v, want errors.Is(err, %v)", err, test.wantErrIs)
+			}
+			if test.wantErr != "" && !strings.Contains(err.Error(), test.wantErr) {
+				t.Errorf("error = %q, want containing %q", err.Error(), test.wantErr)
+			}
+		})
+	}
+}
+
+func TestStaticScoringUsesConfiguredZeroScore(t *testing.T) {
+	t.Setenv("STATIC_SCORER_DEFAULT_VALUE", "-7")
+	path := filepath.Join(t.TempDir(), "scores.json")
+	if err := os.WriteFile(path, []byte(`{"clusters":{"spoke-a":0}}`), 0600); err != nil {
+		t.Fatalf("write scores file: %v", err)
+	}
+	response := request(t, NewHandler(testConfigs(), path), http.MethodPost, "/static/scoring", `{"clusterName":"spoke-a"}`)
+	assertStaticScore(t, response, 0)
 }
