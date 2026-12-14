@@ -29,7 +29,7 @@ The scoring request uses the Prometheus matrix shape:
 }
 ```
 
-The response preserves metric labels. For the default CPU-idle query, the
+The response preserves metric labels. For the fixed CPU-idle query, the
 average example returns the average idle percentage per series:
 
 ```json
@@ -106,20 +106,17 @@ The default image is
 and interval for the average example. `/minimum/config` provides the
 same source configuration with its own score name and endpoint path.
 
-By default, the query returns one cluster-wide CPU-idle series. The average
+The query is fixed: it returns one cluster-wide CPU-idle series. The average
 example averages its samples; the minimum example returns the lowest sample in
 the query range. Both examples report CPU idle percentage, not headroom. A
-lower minimum-idle score indicates a busier cluster. If you customize
-`PROMETHEUS_QUERY`, the meaning and direction of scores depend on that query.
+lower minimum-idle score indicates a busier cluster.
 
 The examples publish scores named `sample_cpu_idle_average` and
 `sample_cpu_idle_minimum`. The static QE example publishes `sample_static`.
 
 Set `PROMETHEUS_HOST` in the scorer's runtime environment if both config
 endpoints should provide the source host. If it is unset, the host is omitted
-so it can be supplied by the `DynamicScorer` CR. If you customize the query to
-return multiple series, set a `scoreDimensionFormat` that gives each result a
-distinct, cross-cluster-comparable dimension.
+so it can be supplied by the `DynamicScorer` CR.
 
 ## Static QE example
 
