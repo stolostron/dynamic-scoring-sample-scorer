@@ -25,7 +25,10 @@ import (
 const staticScoresPathEnv = "STATIC_SCORES_PATH"
 
 const (
-	defaultPrometheusQuery  = `avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100`
+	// prometheusQuery is fixed: the scoring logic and the published score
+	// names and descriptions assume it returns exactly one cluster-wide
+	// CPU-idle series. Serving a different query requires new scoring code.
+	prometheusQuery         = `avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100`
 	defaultStaticScoresPath = "/etc/static-scorer/scores.json"
 	defaultStaticScore      = 0
 )
@@ -99,7 +102,7 @@ func ConfigsFromEnv() (EndpointConfigs, error) {
 		Host: os.Getenv("PROMETHEUS_HOST"),
 		Path: stringFromEnv("PROMETHEUS_PATH", "/api/v1/query_range"),
 		Params: PrometheusParams{
-			Query: stringFromEnv("PROMETHEUS_QUERY", defaultPrometheusQuery),
+			Query: prometheusQuery,
 			Range: prometheusRange,
 			Step:  prometheusStep,
 		},

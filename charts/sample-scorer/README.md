@@ -1,7 +1,6 @@
-# Experimental Dynamic Scoring Sample Scorer chart
+# Dynamic Scoring Sample Scorer chart
 
-This experimental chart deploys the sample scorer and its optional MCH
-resources. It is not integrated into MCH's default add-on installation flow.
+This chart deploys the sample scorer and its MCH resources.
 
 ## Hub-side resources
 
@@ -92,8 +91,10 @@ The rendered output can be inspected as YAML. Do not apply the raw template file
 
 - `templates/20-dynamic-scoring-sample-scorer-placement.yaml`: selects OpenShift
   spokes where the DSF add-on is available, excluding `local-cluster`. The
-  Placement renders in `dynamicScoringSampleScorer.namespace`, and its
-  PlacementDecisions drive both DSF scorer distribution and the Policy.
+  `vendor: OpenShift` requirement exists because the Policy's
+  `cluster-monitoring-view` role is OpenShift-specific. The Placement renders
+  in `dynamicScoringSampleScorer.namespace`, and its PlacementDecisions drive
+  both DSF scorer distribution and the Policy.
 - `templates/21-dynamic-scoring-sample-scorer-policy.yaml`: creates the
   Prometheus-reader ServiceAccount, its `cluster-monitoring-view` binding, and
   the token Secret on selected spokes.
@@ -106,15 +107,6 @@ the sample scorer chart does not need a separate opt-in label.
 
 ## Known gaps to resolve
 
-- The sample chart uses `${scoreName}` as its score dimension. Its default
-  Prometheus query aggregates to one cluster-wide series per scoring call; if
-  you customize the query to return multiple series, update the dimension
-  format or the results will collide in `AddOnPlacementScore`.
-- MCH does not coordinate readiness between the Policy and scorer
-  configuration. If the token Secret arrives after the agent receives its
-  ConfigMap, the agent currently retries on ConfigMap resync (about 10 minutes).
-  A targeted Secret refresh/retry change is planned separately.
 - Deleting a Policy does not necessarily delete objects it enforced. The
-  optional bundle needs an explicit cleanup strategy for the spoke
+  chart needs an explicit cleanup strategy for the spoke
   ServiceAccount, ClusterRoleBinding, and token Secret when disabled.
-- `cluster-monitoring-view` is OpenShift-specific. This Policy/Placement should only target OpenShift spokes.
